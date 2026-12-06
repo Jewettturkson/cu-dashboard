@@ -1,24 +1,30 @@
 # CU Dashboard — Product Roadmap
 
-*Companion to [RESEARCH.md](./RESEARCH.md). Last updated: July 2026.*
+*Companion to [RESEARCH.md](./RESEARCH.md). Last updated: December 2026.*
 
 ---
 
-## Phase 1 — Pilot (0 → 1): mom's credit union runs 30 days unassisted
+## Phase 1 — Pilot (0 → 1): one credit union runs 30 days unassisted
 
 **Goal:** the union operates daily on CU Dashboard with paper as backup only, and nothing surprises anyone.
 
 **Product**
 - [x] Vercel deployment, auth, core pages (done)
 - [x] Add Client modal (done)
-- [ ] **Roles + RLS** — admin vs banker; bankers see only the collect screen; database-level enforcement, not just UI
-- [ ] **Audit log** — append-only record of every action (who, what, when); admin feed view
-- [ ] **Withdrawal flow** — banker/admin records request, admin approves, balance decremented only on approval
-- [ ] **Client detail / balance history** — tap a client → full transaction timeline
-- [ ] **Search** — clients by name/account; transaction filters (date, banker, method)
-- [ ] **Daily reconciliation view** — per-banker totals for today, expected cash on hand, printable
-- [ ] Client CSV import (their existing book)
-- [ ] Transaction idempotency keys + no-delete policy (corrections = reversal entries)
+- [x] **Roles + RLS** — admin vs banker; bankers see only the collect screen; database-level enforcement, not just UI
+- [x] **Audit log** — append-only record of every action (who, what, when); admin feed view
+- [x] **Withdrawal flow** — banker/admin records request, admin approves, balance decremented only on approval
+- [x] **Client detail / balance history** — tap a client → full transaction timeline
+- [x] **Search** — clients by name/account; transaction filters (date, banker, method)
+- [x] **Daily reconciliation view** — per-banker totals for today, expected cash on hand, printable
+- [x] Client CSV import (their existing book)
+- [x] Transaction idempotency keys + no-delete policy (corrections = reversal entries)
+- [x] Corrections from the app: admin reverses a wrong entry with a reason (migration 011)
+- [x] Banker assignment + daily route checklist on the collect screen (migration 011)
+- [x] Totals computed in the database, so reports are right past 1,000 rows (migration 011)
+- [x] Rejected offline deposits stay on the phone and are shown to the banker
+- [x] Automated tests for the ledger rules (`npm test`)
+- [x] Offline deposits dated by collection time, not sync time (migration 011)
 
 **Infrastructure**
 - [ ] **Supabase Pro** before daily real use (free tier auto-pauses — already happened once; unacceptable once real records live here)
@@ -29,7 +35,7 @@
 - [ ] One week parallel run (paper + app); compare end-of-day totals daily
 - [ ] Laminated banker cheat-sheet; WhatsApp support line
 
-**Exit criteria:** 30 consecutive days, zero data loss, end-of-day totals match, mom stops keeping the paper book, bankers log without calling for help.
+**Exit criteria:** 30 consecutive days, zero data loss, end-of-day totals match, the union stops keeping the paper book, bankers log without calling for help.
 
 ---
 
@@ -38,14 +44,14 @@
 **Goal:** a stranger's credit union can be onboarded in a day and trusts the system with its money records.
 
 **Product**
-- [ ] **Multi-tenancy** — `organizations` table, `org_id` on every row, RLS scoping, org-level branding (name/logo on login + reports)
-- [ ] **SMS receipts to clients** (Arkesel/Hubtel) — the fraud-killer feature and first paid add-on
+- [x] **Multi-tenancy** — `organizations` table, `org_id` on every row, RLS scoping, org-level branding (name/logo on login + reports)
+- [x] **SMS receipts to clients** (Arkesel) — built, with an admin settings screen; pulled into the pilot because the receipt is what replaces the susu book. Still to do: connect a real Arkesel account and confirm delivery; show delivery failures in the app
 - [ ] **Withdrawal consent verification** — client photos on profiles (capture at onboarding); SMS OTP to the *client's* phone to authorize withdrawal requests (rides the same SMS rails as receipts); post-approval SMS ("expect payment from <banker>"); client PIN only as an offline fallback later (hashed, rate-limited — weaker here because PINs are typed on the banker's device)
 - [ ] Monthly statement generation (PDF) per client + union summary
-- [ ] Admin user management UI (create bankers, reset passwords — no more Supabase dashboard)
+- [ ] Admin user management UI (banker creation and deactivation done; password reset still to do)
 - [ ] Onboarding wizard: union profile → import clients CSV → create bankers → go live
 - [ ] **Data migration playbook** — migrate master data + opening balances, never transaction history: opening-balance import (tagged transaction type, audit-visible as "migration"), printable post-import reconciliation statement for treasurer sign-off ("total imported = total on your books"), Excel cleanup as white-glove onboarding, per-vendor importers for legacy software as encountered
-- [ ] **PWA + offline-first collect** (pulled forward from Phase 3 — launch requirement for Ghana connectivity): manifest/icons/service-worker shell caching; offline deposit queue in IndexedDB with client-generated idempotency UUIDs; explicit sync states (amber "waiting to sync" vs green "recorded"); balances labeled "as of last sync"; approvals remain online-only (admin is in the office). The append-only ledger is what makes this tractable — offline queues of inserts merge without conflicts
+- [x] **PWA + offline-first collect** (pulled forward from Phase 3 — launch requirement for Ghana connectivity): manifest/icons/service-worker shell caching; offline deposit queue in IndexedDB with client-generated idempotency UUIDs; explicit sync states (amber "waiting to sync" vs green "recorded"); balances labeled "as of last sync"; approvals remain online-only (admin is in the office). The append-only ledger is what makes this tractable — offline queues of inserts merge without conflicts
 
 **Business**
 - [ ] Register with Data Protection Commission as data controller

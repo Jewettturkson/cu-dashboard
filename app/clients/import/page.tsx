@@ -15,6 +15,8 @@ type ParsedRow = {
   account_number: string | null
   address: string | null
   opening_balance: number | null
+  banker_ref: string | null          // employee ID from the file, e.g. BNK-001
+  assigned_banker_id: string | null  // resolved from banker_ref
   problem?: string
 }
 
@@ -58,6 +60,7 @@ function headerIndex(headers: string[]) {
     account: find('account_number', 'account', 'acc', 'account_no'),
     address: find('address', 'location', 'area'),
     balance: find('opening_balance', 'balance', 'opening', 'bal'),
+    banker: find('banker', 'banker_id', 'employee_id', 'assigned_banker', 'collector', 'field_officer'),
   }
 }
 
@@ -85,6 +88,17 @@ export default function ImportClientsPage() {
       return
     }
 
+    // Optional banker column: match each client to a field officer
+    // by employee ID so the whole book lands on the right routes.
+    const bankerByEmployeeId = new Map<string, string>()
+    if (idx.banker !== -1) {
+      const { data: bankers, error: bankerErr } = await supabase.from('bankers').select('id, employee_id')
+      if (bankerErr) { setError(`Could not load field officers: ${bankerErr.message}`); return }
+      for (const b of bankers ?? []) {
+        if (b.employee_id) bankerByEmployeeId.set(b.employee_id.trim().toUpperCase(), b.id)
+      }
+    }
+
     const seenPhones = new Set<string>()
     const data: ParsedRow[] = parsed.slice(1).map(r => {
       const get = (i: number) => (i >= 0 ? (r[i] ?? '').trim() : '')
@@ -96,12 +110,19 @@ export default function ImportClientsPage() {
         account_number: get(idx.account) || null,
         address: get(idx.address) || null,
         opening_balance: rawBal ? parseFloat(rawBal) : null,
+        banker_ref: get(idx.banker) || null,
+        assigned_banker_id: null,
+      }
+      if (row.banker_ref) {
+        row.assigned_banker_id = bankerByEmployeeId.get(row.banker_ref.toUpperCase()) ?? null
       }
       if (!row.full_name) row.problem = 'Missing name'
       else if (!row.phone) row.problem = 'Missing phone'
       else if (seenPhones.has(row.phone)) row.problem = 'Duplicate phone in file'
       else if (row.opening_balance !== null && (isNaN(row.opening_balance) || row.opening_balance < 0))
         row.problem = 'Invalid opening balance'
+      else if (row.banker_ref && !row.assigned_banker_id)
+        row.problem = `No field officer with ID ${row.banker_ref}`
       seenPhones.add(row.phone)
       return row
     })
@@ -130,6 +151,7 @@ export default function ImportClientsPage() {
             momo_number: r.momo_number,
             account_number: r.account_number,
             address: r.address,
+            assigned_banker_id: r.assigned_banker_id,
           }).select('id').single()
           if (error) throw new Error(error.message)
 
@@ -185,7 +207,9 @@ export default function ImportClientsPage() {
       <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 4, marginBottom: 20 }}>
         Upload a CSV of your existing client book. Required columns: <code>full_name</code>, <code>phone</code>.
         Optional: <code>momo_number</code>, <code>account_number</code>, <code>address</code>, <code>opening_balance</code>
-        (each client&apos;s current balance from the old books — recorded as an audited migration entry).
+        (each client&apos;s current balance from the old books — recorded as an audited migration entry),
+        and <code>banker</code> (the employee ID of the field officer who collects from this client, such as BNK-001,
+        to put them on that officer&apos;s daily route).
       </p>
 
       {result ? (
@@ -263,7 +287,7 @@ export default function ImportClientsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                  {['Name', 'Phone', 'MoMo', 'Account', 'Balance', ''].map(h => (
+                  {['Name', 'Phone', 'MoMo', 'Account', 'Balance', 'Banker', ''].map(h => (
                     <th key={h} style={{ textAlign: 'left', padding: '8px 10px', color: 'var(--text-muted)', fontWeight: 600, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{h}</th>
                   ))}
                 </tr>
@@ -278,6 +302,7 @@ export default function ImportClientsPage() {
                     <td style={{ padding: '8px 10px', color: 'var(--text)', fontVariantNumeric: 'tabular-nums' }}>
                       {r.opening_balance !== null ? `GH₵ ${r.opening_balance.toLocaleString('en-GH', { minimumFractionDigits: 2 })}` : '—'}
                     </td>
+                    <td style={{ padding: '8px 10px', color: 'var(--text-dim)', fontFamily: 'monospace', fontSize: 12 }}>{r.banker_ref ?? '—'}</td>
                     <td style={{ padding: '8px 10px' }}>
                       {r.problem && (
                         <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: 'var(--warning)', fontSize: 12 }}>

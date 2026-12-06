@@ -1,8 +1,13 @@
 import { createClient } from '@/lib/supabase-server'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowDownCircle, ArrowUpCircle, Clock, Wifi, Phone, MapPin } from 'lucide-react'
+import { ArrowDownCircle, ArrowUpCircle, Clock, Wifi, Phone, MapPin, Undo2 } from 'lucide-react'
 import { formatGHS } from '@/lib/format'
+import { accountBalance, type TransactionType } from '@/lib/supabase'
+import { fetchAll } from '@/lib/fetch-all'
+import { txnDisplay } from '@/lib/txn-display'
+import ReverseEntryButton from '@/components/ReverseEntryButton'
+import AssignBankerSelect from '@/components/AssignBankerSelect'
 
 // Live data — always fetch fresh, never serve a build-time snapshot
 export const dynamic = 'force-dynamic'
@@ -10,9 +15,10 @@ export const dynamic = 'force-dynamic'
 type Txn = {
   id: string
   amount: number
-  type: 'deposit' | 'withdrawal' | 'opening'
+  type: TransactionType
   method: 'cash' | 'momo'
   notes: string | null
+  reverses_id: string | null
   created_at: string
   bankers: { full_name: string } | null
 }
@@ -27,31 +33,51 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
   const { id } = await params
   const supabase = await createClient()
 
-  const [{ data: client }, { data: txns }, { data: pending }] = await Promise.all([
+  const [{ data: client }, { data: txns, error: txnError }, { data: pending }, { data: bankers }] = await Promise.all([
     supabase.from('clients').select('*, accounts(balance)').eq('id', id).single(),
-    supabase
-      .from('transactions')
-      .select('id, amount, type, method, notes, created_at, bankers(full_name)')
-      .eq('client_id', id)
-      .order('created_at', { ascending: true }),
+    // The full history, page by page: the running balance below is
+    // only right if no entry is missing.
+    fetchAll<Txn>((from, to) =>
+      supabase
+        .from('transactions')
+        .select('id, amount, type, method, notes, reverses_id, created_at, bankers(full_name)')
+        .eq('client_id', id)
+        .order('created_at', { ascending: true })
+        .order('id')
+        .range(from, to)
+        .overrideTypes<Txn[], { merge: false }>()
+    ),
     supabase
       .from('withdrawal_requests')
       .select('id, amount, method, created_at')
       .eq('client_id', id)
       .eq('status', 'pending')
       .order('created_at', { ascending: true }),
+    supabase.from('bankers').select('id, full_name, is_active').order('full_name'),
   ])
 
   if (!client) notFound()
+  if (txnError) return <p style={{ color: 'var(--danger)', padding: 20 }}>Error loading history: {txnError.message}</p>
 
-  const balance = client.accounts?.[0]?.balance ?? 0
+  const balance = accountBalance(client.accounts)
+
+  // A reversal undoes one earlier entry, so it moves the balance the
+  // opposite way to that entry. Both always belong to this client.
+  const typeById = new Map(txns.map(t => [t.id, t.type]))
+  const correctedIds = new Set(txns.flatMap(t => (t.reverses_id ? [t.reverses_id] : [])))
+  const deltaOf = (t: Txn) => {
+    const amt = Number(t.amount)
+    if (t.type === 'withdrawal') return -amt
+    if (t.type === 'reversal') return typeById.get(t.reverses_id ?? '') === 'withdrawal' ? amt : -amt
+    return amt
+  }
 
   // Running balance: walk the ledger oldest-first, then show newest-first
-  const timeline = ((txns as unknown as Txn[]) ?? [])
-    .reduce<Array<Txn & { balanceAfter: number }>>((acc, t) => {
+  const timeline = txns
+    .reduce<Array<Txn & { delta: number; balanceAfter: number }>>((acc, t) => {
       const prev = acc.length > 0 ? acc[acc.length - 1].balanceAfter : 0
-      const delta = t.type === 'withdrawal' ? -Number(t.amount) : Number(t.amount)
-      acc.push({ ...t, balanceAfter: prev + delta })
+      const delta = deltaOf(t)
+      acc.push({ ...t, delta, balanceAfter: prev + delta })
       return acc
     }, [])
     .reverse()
@@ -131,6 +157,15 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         )}
       </div>
 
+      {/* Which banker's daily route this client is on */}
+      <div style={{ marginBottom: 24 }}>
+        <AssignBankerSelect
+          clientId={client.id}
+          assignedBankerId={client.assigned_banker_id ?? null}
+          bankers={bankers ?? []}
+        />
+      </div>
+
       {/* Pending withdrawals for this client */}
       {(pending ?? []).length > 0 && (
         <div style={{ marginBottom: 24 }}>
@@ -166,43 +201,64 @@ export default async function ClientDetailPage({ params }: { params: Promise<{ i
         background: 'var(--bg)', border: '1px solid var(--border)',
         borderRadius: 'var(--radius-card)', boxShadow: 'var(--shadow-card)', overflow: 'hidden',
       }}>
-        {timeline.map((t, i) => (
-          <div key={t.id} style={{
-            display: 'flex', alignItems: 'center', gap: 12,
-            padding: '12px 20px', minHeight: 64,
-            borderTop: i === 0 ? 'none' : '1px solid var(--border)',
-          }}>
-            {t.type === 'withdrawal'
-              ? <ArrowUpCircle size={20} style={{ color: 'var(--danger)', flexShrink: 0 }} />
-              : <ArrowDownCircle size={20} style={{ color: t.type === 'opening' ? 'var(--accent)' : 'var(--success)', flexShrink: 0 }} />}
+        {timeline.map((t, i) => {
+          const d = txnDisplay(t.type)
+          const corrected = correctedIds.has(t.id)
+          const summary = `${d.label.toLowerCase()} of ${formatGHS(Number(t.amount))} on ${formatDateTime(t.created_at)}`
+          return (
+            <div key={t.id} style={{
+              padding: '12px 20px', minHeight: 64,
+              borderTop: i === 0 ? 'none' : '1px solid var(--border)',
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                {t.type === 'reversal'
+                  ? <Undo2 size={20} style={{ color: d.color, flexShrink: 0 }} aria-hidden />
+                  : t.type === 'withdrawal'
+                    ? <ArrowUpCircle size={20} style={{ color: corrected ? 'var(--text-dim)' : d.color, flexShrink: 0 }} aria-hidden />
+                    : <ArrowDownCircle size={20} style={{ color: corrected ? 'var(--text-dim)' : d.color, flexShrink: 0 }} aria-hidden />}
 
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={{ color: 'var(--text)', fontSize: 14, fontWeight: 500 }}>
-                {t.type === 'deposit' ? 'Deposit' : t.type === 'opening' ? 'Opening balance' : 'Withdrawal'}
-                <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
-                  {t.type !== 'opening' && ` · ${t.method === 'momo' ? 'MoMo' : 'Cash'}`}
-                  {t.bankers?.full_name ? ` · ${t.bankers.full_name}` : ''}
-                </span>
-              </p>
-              <p style={{ color: 'var(--text-dim)', fontSize: 12, marginTop: 1 }}>
-                {formatDateTime(t.created_at)}
-                {t.notes ? ` — ${t.notes}` : ''}
-              </p>
-            </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p style={{ color: 'var(--text)', fontSize: 14, fontWeight: 500 }}>
+                    {d.label}
+                    <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>
+                      {t.type !== 'opening' && ` · ${t.method === 'momo' ? 'MoMo' : 'Cash'}`}
+                      {t.bankers?.full_name ? ` · ${t.bankers.full_name}` : ''}
+                    </span>
+                    {corrected && (
+                      <span style={{
+                        marginLeft: 8, background: 'var(--surface)', color: 'var(--text-muted)',
+                        fontSize: 10, fontWeight: 600, padding: '1px 6px', borderRadius: 99,
+                      }}>
+                        Corrected
+                      </span>
+                    )}
+                  </p>
+                  <p style={{ color: 'var(--text-dim)', fontSize: 12, marginTop: 1 }}>
+                    {formatDateTime(t.created_at)}
+                    {t.notes ? ` — ${t.notes}` : ''}
+                  </p>
+                </div>
 
-            <div style={{ textAlign: 'right', flexShrink: 0 }}>
-              <p style={{
-                color: t.type === 'withdrawal' ? 'var(--danger)' : t.type === 'opening' ? 'var(--accent)' : 'var(--success)',
-                fontWeight: 600, fontSize: 14, fontVariantNumeric: 'tabular-nums',
-              }}>
-                {t.type === 'withdrawal' ? '−' : '+'}{formatGHS(Number(t.amount))}
-              </p>
-              <p style={{ color: 'var(--text-dim)', fontSize: 11, fontVariantNumeric: 'tabular-nums', marginTop: 1 }}>
-                bal {formatGHS(t.balanceAfter)}
-              </p>
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <p style={{
+                    color: corrected ? 'var(--text-dim)' : d.color,
+                    textDecoration: corrected ? 'line-through' : 'none',
+                    fontWeight: 600, fontSize: 14, fontVariantNumeric: 'tabular-nums',
+                  }}>
+                    {t.delta < 0 ? '−' : '+'}{formatGHS(Number(t.amount))}
+                  </p>
+                  <p style={{ color: 'var(--text-dim)', fontSize: 11, fontVariantNumeric: 'tabular-nums', marginTop: 1 }}>
+                    bal {formatGHS(t.balanceAfter)}
+                  </p>
+                </div>
+              </div>
+
+              {t.type !== 'reversal' && !corrected && (
+                <ReverseEntryButton transactionId={t.id} summary={summary} />
+              )}
             </div>
-          </div>
-        ))}
+          )
+        })}
 
         {timeline.length === 0 && (
           <div style={{ padding: '48px 20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14 }}>

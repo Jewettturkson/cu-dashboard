@@ -4,16 +4,29 @@ import { useEffect, useMemo, useState } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Banknote, Wifi, CheckCircle, Clock, CloudOff, LogOut, Search } from 'lucide-react'
-import { queueDeposit, listQueued, flushQueue } from '@/lib/offline-queue'
+import { Banknote, Wifi, CheckCircle, Clock, CloudOff, LogOut, Search, AlertTriangle } from 'lucide-react'
+import {
+  queueDeposit, listQueued, flushQueue, getQueueState, discardQueued,
+  QUEUE_EVENT, type QueueState,
+} from '@/lib/offline-queue'
 import { formatGHS } from '@/lib/format'
 
 const supabase = createClient()
 
-type ClientRow = { id: string; full_name: string; account_number: string | null }
+// Low-end phones struggle to draw thousands of rows at once. Show
+// the first screenfuls and let search narrow the rest.
+const MAX_ROWS = 150
+
+export type ClientRow = {
+  id: string
+  full_name: string
+  account_number: string | null
+  assigned_banker_id: string | null
+}
 
 type Props = {
   clients: ClientRow[]
+  collectedToday: string[]   // client ids with a deposit today (from the server)
   bankerId: string | null
   bankerName: string
   isAdmin: boolean
@@ -22,7 +35,7 @@ type Props = {
 // One screen, one action: pick client → amount → confirm.
 // Designed for low digital literacy: big targets, color + icon
 // feedback, no navigation.
-export default function CollectForm({ clients, bankerId, bankerName, isAdmin }: Props) {
+export default function CollectForm({ clients, collectedToday, bankerId, bankerName, isAdmin }: Props) {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<ClientRow | null>(null)
@@ -33,25 +46,52 @@ export default function CollectForm({ clients, bankerId, bankerName, isAdmin }: 
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState<{ client: string; amount: string; mode: 'deposit' | 'withdraw'; offline?: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [pendingSync, setPendingSync] = useState(0)
+  const [queue, setQueue] = useState<QueueState>({ waiting: 0, rejected: [], needsSignIn: false })
+  const [confirmDiscard, setConfirmDiscard] = useState<string | null>(null)
+  // Deposits recorded on this phone since the page loaded (sent or
+  // still queued), so the route ticks update without a reload.
+  const [collectedHere, setCollectedHere] = useState<string[]>([])
+  const [view, setView] = useState<'route' | 'all'>('route')
+
+  // "My route" = clients the office assigned to this banker.
+  const route = useMemo(
+    () => (bankerId ? clients.filter(c => c.assigned_banker_id === bankerId) : []),
+    [clients, bankerId]
+  )
+  const hasRoute = route.length > 0
+  const showingRoute = hasRoute && view === 'route'
+
+  const collected = useMemo(
+    () => new Set([...collectedToday, ...collectedHere]),
+    [collectedToday, collectedHere]
+  )
+  const routeDone = route.filter(c => collected.has(c.id)).length
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return clients
-    return clients.filter(
-      c =>
-        c.full_name.toLowerCase().includes(q) ||
-        (c.account_number ?? '').toLowerCase().includes(q)
-    )
-  }, [clients, query])
+    const base = showingRoute ? route : clients
+    const matches = !q
+      ? base
+      : base.filter(
+          c =>
+            c.full_name.toLowerCase().includes(q) ||
+            (c.account_number ?? '').toLowerCase().includes(q)
+        )
+    // On the route, clients still to visit come first.
+    return showingRoute
+      ? [...matches].sort((a, b) => Number(collected.has(a.id)) - Number(collected.has(b.id)))
+      : matches
+  }, [clients, route, showingRoute, collected, query])
 
-  // Track the offline queue: count on mount, refresh when the
-  // global sync (PWASetup) drains it or we add to it.
+  // Track the offline queue: read it on mount, refresh when the
+  // global sync (PWASetup) drains it or we add to it. Deposits
+  // still waiting on this phone count as collected for the route.
   useEffect(() => {
-    listQueued().then(q => setPendingSync(q.length)).catch(() => {})
-    const onChange = (e: Event) => setPendingSync((e as CustomEvent<number>).detail)
-    window.addEventListener('cu-queue-changed', onChange)
-    return () => window.removeEventListener('cu-queue-changed', onChange)
+    getQueueState().then(setQueue).catch(() => {})
+    listQueued().then(q => setCollectedHere(prev => [...prev, ...q.map(d => d.client_id)])).catch(() => {})
+    const onChange = (e: Event) => setQueue((e as CustomEvent<QueueState>).detail)
+    window.addEventListener(QUEUE_EVENT, onChange)
+    return () => window.removeEventListener(QUEUE_EVENT, onChange)
   }, [])
 
   // Fetch this one client's balance when entering withdrawal mode —
@@ -117,14 +157,15 @@ export default function CollectForm({ clients, bankerId, bankerName, isAdmin }: 
         await queueDeposit({
           id: depositId,
           client_id: selected.id,
+          client_name: selected.full_name,
           banker_id: bankerId,
           amount: parseFloat(amount),
           type: 'deposit',
           method,
           queued_at: new Date().toISOString(),
         })
-        const q = await listQueued()
-        setPendingSync(q.length)
+        setQueue(await getQueueState())
+        setCollectedHere(prev => [...prev, selected.id])
         setSuccess({ client: selected.full_name, amount, mode, offline: true })
       } catch {
         setError('Could not save offline on this device. Please retry when connected.')
@@ -134,6 +175,7 @@ export default function CollectForm({ clients, bankerId, bankerName, isAdmin }: 
 
     if (error) { setError(error.message); return }
 
+    if (mode === 'deposit') setCollectedHere(prev => [...prev, selected.id])
     setSuccess({ client: selected.full_name, amount, mode })
     flushQueue(supabase).catch(() => {}) // good moment to drain any backlog
   }
@@ -201,14 +243,14 @@ export default function CollectForm({ clients, bankerId, bankerName, isAdmin }: 
         <div>
           <h1 style={{ color: 'var(--text)', fontWeight: 700, fontSize: 20 }}>Collect</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 2 }}>{bankerName}</p>
-          {pendingSync > 0 && (
+          {queue.waiting > 0 && (
             <p style={{
               display: 'inline-flex', alignItems: 'center', gap: 4,
               color: '#92400e', background: '#fef3c7',
               fontSize: 12, fontWeight: 600, padding: '2px 8px',
               borderRadius: 99, marginTop: 6,
             }}>
-              <CloudOff size={11} /> {pendingSync} waiting to sync
+              <CloudOff size={11} /> {queue.waiting} waiting to sync
             </p>
           )}
         </div>
@@ -228,9 +270,93 @@ export default function CollectForm({ clients, bankerId, bankerName, isAdmin }: 
         </div>
       </div>
 
+      {/* Sync is blocked until the banker signs in again */}
+      {queue.needsSignIn && queue.waiting > 0 && (
+        <div role="alert" style={{ background: '#fef3c7', border: '1px solid #fde68a', borderRadius: 8, padding: '12px 14px', color: '#92400e', fontSize: 13, marginBottom: 16 }}>
+          <strong>{queue.waiting} deposit{queue.waiting === 1 ? ' is' : 's are'} saved on this phone but not sent.</strong>{' '}
+          Your login has expired. Sign out and sign in again while you have signal, and they will send.
+        </div>
+      )}
+
+      {/* Deposits the server refused: never hidden, never dropped silently */}
+      {queue.rejected.length > 0 && (
+        <div role="alert" style={{ background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: 8, padding: '12px 14px', marginBottom: 16 }}>
+          <p style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--danger)', fontWeight: 700, fontSize: 14 }}>
+            <AlertTriangle size={16} aria-hidden />
+            {queue.rejected.length} deposit{queue.rejected.length === 1 ? '' : 's'} could not be recorded
+          </p>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 13, marginTop: 4 }}>
+            Show this to the office today. Do not collect {queue.rejected.length === 1 ? 'it' : 'them'} again.
+          </p>
+          <ul style={{ listStyle: 'none', padding: 0, margin: '10px 0 0' }}>
+            {queue.rejected.map(d => (
+              <li key={d.id} style={{ borderTop: '1px solid #fecdd3', padding: '10px 0' }}>
+                <p style={{ color: 'var(--text)', fontSize: 14, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                  {formatGHS(d.amount)} · {d.client_name ?? 'Client'} · {d.method === 'momo' ? 'MoMo' : 'Cash'}
+                </p>
+                <p style={{ color: 'var(--text-muted)', fontSize: 12, marginTop: 2 }}>
+                  Collected {new Date(d.queued_at).toLocaleString('en-GH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                </p>
+                <p style={{ color: 'var(--danger)', fontSize: 12, marginTop: 2 }}>{d.rejected_reason}</p>
+                {confirmDiscard === d.id ? (
+                  <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      onClick={async () => { setQueue(await discardQueued(d.id)); setConfirmDiscard(null) }}
+                      style={{ background: 'var(--danger)', color: '#f9fafb', border: 'none', borderRadius: 'var(--radius-btn)', padding: '10px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+                    >
+                      Yes, the office has recorded it
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDiscard(null)}
+                      style={{ background: 'var(--surface)', color: 'var(--text-secondary)', border: 'none', borderRadius: 'var(--radius-btn)', padding: '10px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit' }}
+                    >
+                      Keep it
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDiscard(d.id)}
+                    style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', textDecoration: 'underline', fontSize: 12, padding: '8px 0 0', cursor: 'pointer', fontFamily: 'inherit' }}
+                  >
+                    Remove from this phone
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {/* Step 1: pick client */}
       {!selected ? (
         <>
+          {hasRoute && (
+            <div role="tablist" aria-label="Client list" style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+              {(['route', 'all'] as const).map(v => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v}
+                  onClick={() => setView(v)}
+                  className="pressable"
+                  style={{
+                    flex: 1, padding: '12px 12px', minHeight: 44,
+                    borderRadius: 'var(--radius-btn)', border: 'none',
+                    cursor: 'pointer', fontWeight: 600, fontSize: 14, fontFamily: 'inherit',
+                    background: view === v ? 'var(--accent)' : 'var(--surface)',
+                    color: view === v ? '#f9fafb' : 'var(--text-muted)',
+                  }}
+                >
+                  {v === 'route' ? `My route · ${routeDone} of ${route.length} done` : 'All clients'}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div style={{ position: 'relative', marginBottom: 12 }}>
             <Search size={16} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-dim)' }} />
             <input
@@ -247,7 +373,7 @@ export default function CollectForm({ clients, bankerId, bankerName, isAdmin }: 
           </div>
 
           <div style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-card)', overflow: 'hidden' }}>
-            {filtered.map((c, i) => (
+            {filtered.slice(0, MAX_ROWS).map((c, i) => (
               <button
                 key={c.id}
                 onClick={() => { setSelected(c); setBalance(null) }}
@@ -271,12 +397,31 @@ export default function CollectForm({ clients, bankerId, bankerName, isAdmin }: 
                   <span style={{ display: 'block', color: 'var(--text)', fontWeight: 500, fontSize: 15 }}>{c.full_name}</span>
                   <span style={{ color: 'var(--text-dim)', fontSize: 12, fontFamily: 'monospace' }}>{c.account_number ?? '—'}</span>
                 </span>
+                {collected.has(c.id) && (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--success)', fontSize: 12, fontWeight: 600, flexShrink: 0 }}>
+                    <CheckCircle size={16} aria-hidden /> Collected today
+                  </span>
+                )}
               </button>
             ))}
-            {filtered.length === 0 && (
-              <p style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14 }}>
-                No client found.
+            {filtered.length > MAX_ROWS && (
+              <p style={{ padding: '14px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13, borderTop: '1px solid var(--border)' }}>
+                Showing {MAX_ROWS} of {filtered.length}. Type a name or account number to find the rest.
               </p>
+            )}
+            {filtered.length === 0 && (
+              <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 14 }}>
+                <p>{showingRoute && query ? 'Not on your route.' : 'No client found.'}</p>
+                {showingRoute && query && (
+                  <button
+                    type="button"
+                    onClick={() => setView('all')}
+                    style={{ background: 'none', border: 'none', color: 'var(--accent)', fontSize: 14, fontWeight: 600, cursor: 'pointer', padding: '12px 8px 0', fontFamily: 'inherit' }}
+                  >
+                    Search all clients
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </>

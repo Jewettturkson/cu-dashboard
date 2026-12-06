@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase-server'
-import type { Client } from '@/lib/supabase'
+import { accountBalance, type Client } from '@/lib/supabase'
+import { fetchAll } from '@/lib/fetch-all'
 import { Upload } from 'lucide-react'
 import AddClientButton from '@/components/AddClientButton'
 import ClientList from '@/components/ClientList'
@@ -10,20 +11,26 @@ export const dynamic = 'force-dynamic'
 
 export default async function ClientsPage() {
   const supabase = await createClient()
-  const { data: clients, error } = await supabase
-    .from('clients')
-    .select('*, accounts(balance)')
-    .order('full_name')
+  // The whole client book, read page by page: a single request
+  // stops at 1,000 rows and would silently hide the rest.
+  const { data: clients, error } = await fetchAll<Client>((from, to) =>
+    supabase
+      .from('clients')
+      .select('*, accounts(balance)')
+      .order('full_name')
+      .order('id')
+      .range(from, to)
+  )
 
   if (error) return <p style={{ color: 'var(--danger)', padding: 20 }}>Error: {error.message}</p>
 
-  const rows = (clients ?? []).map((c: Client) => ({
+  const rows = clients.map(c => ({
     id: c.id,
     full_name: c.full_name,
     account_number: c.account_number,
     momo_number: c.momo_number,
     is_active: c.is_active,
-    balance: Number(c.accounts?.[0]?.balance ?? 0),
+    balance: accountBalance(c.accounts),
   }))
 
   return (

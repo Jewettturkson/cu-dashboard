@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase-server'
 import type { Transaction } from '@/lib/supabase'
 import { formatGHS, accraDateString, accraDayStart, accraMonthStart } from '@/lib/format'
+import { txnDisplay } from '@/lib/txn-display'
 import { Users, Banknote, TrendingUp, UserCheck } from 'lucide-react'
 import LogDepositButton from '@/components/LogDepositButton'
 import PendingWithdrawals from '@/components/PendingWithdrawals'
@@ -33,15 +34,17 @@ export default async function DashboardPage() {
   const [
     { count: totalClients },
     { count: activeBankers },
-    { data: todayTxns },
-    { data: monthTxns },
+    { data: todayTotalRaw, error: todayErr },
+    { data: monthTotalRaw, error: monthErr },
     { data: recentTxns },
     { data: pendingWithdrawals },
   ] = await Promise.all([
     supabase.from('clients').select('*', { count: 'exact', head: true }).eq('is_active', true),
     supabase.from('bankers').select('*', { count: 'exact', head: true }).eq('is_active', true),
-    supabase.from('transactions').select('amount').eq('type', 'deposit').gte('created_at', dayStartISO),
-    supabase.from('transactions').select('amount').eq('type', 'deposit').gte('created_at', monthStartISO),
+    // Summed in the database: fetching rows to add up here would
+    // silently stop at the API's 1,000-row page limit.
+    supabase.rpc('deposit_total', { p_from: dayStartISO }),
+    supabase.rpc('deposit_total', { p_from: monthStartISO }),
     supabase.from('transactions')
       .select('*, clients(full_name, account_number), bankers(full_name)')
       .order('created_at', { ascending: false })
@@ -52,13 +55,15 @@ export default async function DashboardPage() {
       .order('created_at', { ascending: true }),
   ])
 
-  const todayTotal  = (todayTxns  ?? []).reduce((s, t) => s + Number(t.amount), 0)
-  const monthTotal  = (monthTxns  ?? []).reduce((s, t) => s + Number(t.amount), 0)
+  // Never show GH₵ 0.00 when the truth is "could not be worked out".
+  const totalsError = todayErr ?? monthErr
+  const todayTotal  = Number(todayTotalRaw ?? 0)
+  const monthTotal  = Number(monthTotalRaw ?? 0)
 
   const stats = [
     { label: 'Total clients',     value: totalClients ?? 0,        icon: Users,      mono: false },
-    { label: 'Collected today',   value: formatGHS(todayTotal),    icon: Banknote,   mono: true  },
-    { label: 'This month',        value: formatGHS(monthTotal),    icon: TrendingUp, mono: true  },
+    { label: 'Collected today',   value: totalsError ? '—' : formatGHS(todayTotal), icon: Banknote,   mono: true  },
+    { label: 'This month',        value: totalsError ? '—' : formatGHS(monthTotal), icon: TrendingUp, mono: true  },
     { label: 'Active bankers',    value: activeBankers ?? 0,       icon: UserCheck,  mono: false },
   ]
 
@@ -73,6 +78,12 @@ export default async function DashboardPage() {
           {orgName ?? 'Dashboard'}
         </h1>
       </div>
+
+      {totalsError && (
+        <div role="alert" style={{ background: '#fff1f2', border: '1px solid #fecdd3', borderRadius: 8, padding: '10px 14px', color: 'var(--danger)', fontSize: 13, marginBottom: 16 }}>
+          Collection totals could not be loaded ({totalsError.message}). If this is a new setup, run migration 011 in Supabase.
+        </div>
+      )}
 
       {/* Stats grid */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 32 }}>
@@ -136,6 +147,9 @@ export default async function DashboardPage() {
             <Link href="/audit" style={{ color: 'var(--accent)', fontSize: 13, fontWeight: 500, textDecoration: 'none' }}>
               Audit log
             </Link>
+            <Link href="/settings" style={{ color: 'var(--accent)', fontSize: 13, fontWeight: 500, textDecoration: 'none' }}>
+              Settings
+            </Link>
           </div>
         </div>
 
@@ -190,6 +204,7 @@ export default async function DashboardPage() {
                     {txn.clients?.full_name ?? '—'}
                   </p>
                   <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                    {txn.type === 'reversal' ? 'Correction · ' : ''}
                     {txn.method === 'momo' ? 'MoMo' : 'Cash'}
                     {txn.bankers?.full_name ? ` · ${txn.bankers.full_name}` : ''}
                   </p>
@@ -199,13 +214,13 @@ export default async function DashboardPage() {
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
                   <p
                     style={{
-                      color: txn.type === 'withdrawal' ? 'var(--danger)' : txn.type === 'opening' ? 'var(--accent)' : 'var(--success)',
+                      color: txnDisplay(txn.type).color,
                       fontWeight: 600,
                       fontSize: 14,
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    {txn.type === 'withdrawal' ? '-' : '+'}{formatGHS(Number(txn.amount))}
+                    {txnDisplay(txn.type).sign}{formatGHS(Number(txn.amount))}
                   </p>
                   <p style={{ color: 'var(--text-dim)', fontSize: 11 }}>
                     {formatDate(txn.created_at)} · {formatTime(txn.created_at)}

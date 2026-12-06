@@ -5,21 +5,29 @@ import { formatGHS, accraDateString } from '@/lib/format'
 // Live data — always fetch fresh, never serve a build-time snapshot
 export const dynamic = 'force-dynamic'
 
-type Row = {
-  amount: number
-  type: 'deposit' | 'withdrawal' | 'opening'
-  method: 'cash' | 'momo'
-  banker_id: string | null
-  bankers: { full_name: string } | null
-}
-
 type BankerTotals = {
+  key: string
   name: string
   cashIn: number
   momoIn: number
   cashOut: number
   momoOut: number
   count: number
+  reversedCount: number
+  reversedAmount: number
+}
+
+// Shape returned by the daily_reconciliation() database function
+type ReconRow = {
+  banker_id: string | null
+  banker_name: string
+  cash_in: number
+  momo_in: number
+  cash_out: number
+  momo_out: number
+  txn_count: number
+  reversed_count: number
+  reversed_amount: number
 }
 
 // End-of-day reconciliation: replaces the manual cash-count ritual.
@@ -34,36 +42,30 @@ export default async function ReconciliationPage({
   const day = date ?? accraDateString() // the union's "today", not the server's
 
   const supabase = await createClient()
-  const { data: txns, error } = await supabase
-    .from('transactions')
-    .select('amount, type, method, banker_id, bankers(full_name)')
-    .gte('created_at', `${day}T00:00:00`)
-    .lte('created_at', `${day}T23:59:59.999`)
+  // Grouped and summed in the database (migration 011), so the
+  // report is complete however busy the day was. Opening balances
+  // are left out (not cash a banker handled) and an entry that was
+  // later corrected counts for nothing on the day it was made.
+  const { data, error } = /^\d{4}-\d{2}-\d{2}$/.test(day)
+    ? await supabase.rpc('daily_reconciliation', { p_day: day })
+    : { data: null, error: { message: 'Invalid date' } }
 
   if (error) return <p style={{ color: 'var(--danger)', padding: 20 }}>Error: {error.message}</p>
 
-  // Group by banker (office/admin entries fall under "Office")
-  const byBanker = new Map<string, BankerTotals>()
-  for (const t of (txns as unknown as Row[]) ?? []) {
-    if (t.type === 'opening') continue  // migrated balances aren't cash a banker handled
-    const key = t.banker_id ?? 'office'
-    const entry = byBanker.get(key) ?? {
-      name: t.bankers?.full_name ?? 'Office / no banker',
-      cashIn: 0, momoIn: 0, cashOut: 0, momoOut: 0, count: 0,
-    }
-    const amt = Number(t.amount)
-    if (t.type === 'deposit') {
-      if (t.method === 'cash') entry.cashIn += amt
-      else entry.momoIn += amt
-    } else {
-      if (t.method === 'cash') entry.cashOut += amt
-      else entry.momoOut += amt
-    }
-    entry.count += 1
-    byBanker.set(key, entry)
-  }
+  const rows: BankerTotals[] = ((data ?? []) as ReconRow[])
+    .map(r => ({
+      key: r.banker_id ?? 'office',
+      name: r.banker_name,
+      cashIn: Number(r.cash_in),
+      momoIn: Number(r.momo_in),
+      cashOut: Number(r.cash_out),
+      momoOut: Number(r.momo_out),
+      count: Number(r.txn_count),
+      reversedCount: Number(r.reversed_count),
+      reversedAmount: Number(r.reversed_amount),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 
-  const rows = [...byBanker.values()].sort((a, b) => a.name.localeCompare(b.name))
   const total = rows.reduce(
     (acc, r) => ({
       cashIn: acc.cashIn + r.cashIn,
@@ -71,8 +73,9 @@ export default async function ReconciliationPage({
       cashOut: acc.cashOut + r.cashOut,
       momoOut: acc.momoOut + r.momoOut,
       count: acc.count + r.count,
+      reversedCount: acc.reversedCount + r.reversedCount,
     }),
-    { cashIn: 0, momoIn: 0, cashOut: 0, momoOut: 0, count: 0 }
+    { cashIn: 0, momoIn: 0, cashOut: 0, momoOut: 0, count: 0, reversedCount: 0 }
   )
 
   const displayDate = new Date(`${day}T12:00:00`).toLocaleDateString('en-GH', {
@@ -96,6 +99,8 @@ export default async function ReconciliationPage({
 
       <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 20 }}>
         {total.count} transaction{total.count === 1 ? '' : 's'} recorded.
+        {total.reversedCount > 0 &&
+          ` ${total.reversedCount} more ${total.reversedCount === 1 ? 'was' : 'were'} corrected and ${total.reversedCount === 1 ? 'is' : 'are'} not counted.`}
       </p>
 
       {rows.length === 0 ? (
@@ -111,7 +116,7 @@ export default async function ReconciliationPage({
           {rows.map(r => {
             const expectedCash = r.cashIn - r.cashOut
             return (
-              <div key={r.name} style={{
+              <div key={r.key} style={{
                 background: 'var(--bg)', border: '1px solid var(--border)',
                 borderRadius: 'var(--radius-card)', boxShadow: 'var(--shadow-card)', overflow: 'hidden',
               }}>
@@ -151,6 +156,11 @@ export default async function ReconciliationPage({
                     </tr>
                   </tbody>
                 </table>
+                {r.reversedCount > 0 && (
+                  <p style={{ padding: '10px 16px', borderTop: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: 12 }}>
+                    {r.reversedCount} entr{r.reversedCount === 1 ? 'y' : 'ies'} totalling {formatGHS(r.reversedAmount)} corrected by the office. Not counted above.
+                  </p>
+                )}
               </div>
             )
           })}
