@@ -103,8 +103,11 @@ export default async function TransactionsPage({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                padding: '0 20px',
-                height: 64,
+                // minHeight, not height: a long note (an offline sync or a
+                // correction reason) wraps onto extra lines, and a fixed
+                // row made it spill over the row below.
+                padding: '10px 20px',
+                minHeight: 64,
                 borderTop: i === 0 ? 'none' : '1px solid var(--border)',
                 gap: 12,
               }}

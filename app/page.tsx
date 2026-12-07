@@ -173,8 +173,10 @@ export default async function DashboardPage() {
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  padding: '0 20px',
-                  height: 64,
+                  // minHeight so a wrapped second line grows the row
+                  // instead of spilling over the next one
+                  padding: '10px 20px',
+                  minHeight: 64,
                   borderTop: i === 0 ? 'none' : '1px solid var(--border)',
                   gap: 12,
                 }}
