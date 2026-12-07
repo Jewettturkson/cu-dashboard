@@ -37,6 +37,7 @@ export default function TransactionFilters({ bankers }: { bankers: Banker[] }) {
         <option value="">All types</option>
         <option value="deposit">Deposits</option>
         <option value="withdrawal">Withdrawals</option>
+        <option value="reversal">Corrections</option>
       </select>
 
       <select value={params.get('method') ?? ''} onChange={e => setParam('method', e.target.value)} style={selectStyle}>

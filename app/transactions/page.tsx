@@ -4,6 +4,7 @@ import LogDepositButton from '@/components/LogDepositButton'
 import TransactionFilters from '@/components/TransactionFilters'
 import Pager from '@/components/Pager'
 import { formatGHS } from '@/lib/format'
+import { txnDisplay } from '@/lib/txn-display'
 
 // Live data — always fetch fresh, never serve a build-time snapshot
 export const dynamic = 'force-dynamic'
@@ -32,7 +33,7 @@ export default async function TransactionsPage({
     .order('created_at', { ascending: false })
     .range(offset, offset + PAGE_SIZE) // one extra row → hasMore
 
-  if (type === 'deposit' || type === 'withdrawal') query = query.eq('type', type)
+  if (type === 'deposit' || type === 'withdrawal' || type === 'reversal') query = query.eq('type', type)
   if (method === 'cash' || method === 'momo')      query = query.eq('method', method)
   if (banker)                                       query = query.eq('banker_id', banker)
   if (from) query = query.gte('created_at', `${from}T00:00:00`)
@@ -99,13 +100,14 @@ export default async function TransactionsPage({
               <div
                 style={{
                   width: 36, height: 36, borderRadius: '50%', flexShrink: 0,
-                  background: txn.type === 'withdrawal' ? '#fff1f2' : txn.type === 'opening' ? 'var(--surface-2)' : '#d1fae5',
+                  background: txn.type === 'withdrawal' ? '#fff1f2' : txn.type === 'deposit' ? '#d1fae5' : 'var(--surface-2)',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: txn.type === 'withdrawal' ? 'var(--danger)' : txn.type === 'opening' ? 'var(--accent)' : 'var(--success)',
+                  color: txnDisplay(txn.type).color,
                   fontWeight: 700, fontSize: 16,
                 }}
+                aria-hidden
               >
-                {txn.type === 'withdrawal' ? '↓' : '↑'}
+                {txn.type === 'reversal' ? '↺' : txn.type === 'withdrawal' ? '↓' : '↑'}
               </div>
 
               {/* Client + meta */}
@@ -114,6 +116,7 @@ export default async function TransactionsPage({
                   {txn.clients?.full_name ?? '—'}
                 </p>
                 <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>
+                  {txn.type === 'reversal' ? 'Correction · ' : ''}
                   {txn.type === 'opening' ? 'Opening balance' : txn.method === 'momo' ? 'MoMo' : 'Cash'}
                   {txn.bankers?.full_name ? ` · ${txn.bankers.full_name}` : ''}
                   {txn.notes ? ` · ${txn.notes}` : ''}
@@ -125,10 +128,10 @@ export default async function TransactionsPage({
                 <p
                   style={{
                     fontWeight: 600, fontSize: 14, fontVariantNumeric: 'tabular-nums',
-                    color: txn.type === 'withdrawal' ? 'var(--danger)' : txn.type === 'opening' ? 'var(--accent)' : 'var(--success)',
+                    color: txnDisplay(txn.type).color,
                   }}
                 >
-                  {txn.type === 'withdrawal' ? '-' : '+'}{formatGHS(Number(txn.amount))}
+                  {txnDisplay(txn.type).sign}{formatGHS(Number(txn.amount))}
                 </p>
                 <p style={{ color: 'var(--text-dim)', fontSize: 11, marginTop: 2 }}>
                   {formatDateTime(txn.created_at)}

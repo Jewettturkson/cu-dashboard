@@ -8,21 +8,20 @@ export const dynamic = 'force-dynamic'
 
 export default async function BankersPage() {
   const supabase = await createClient()
-  const [{ data: bankers, error }, { data: txnData }] = await Promise.all([
+  const [{ data: bankers, error }, { data: stats, error: statsError }] = await Promise.all([
     supabase.from('bankers').select('*').order('full_name'),
-    supabase.from('transactions').select('banker_id, amount, type'),
+    // Grouped in the database (migration 011): one row per banker,
+    // however many transactions there are. Reversed entries excluded.
+    supabase.rpc('banker_stats'),
   ])
 
   if (error) return <p style={{ color: 'var(--danger)', padding: 20 }}>Error: {error.message}</p>
+  if (statsError) return <p style={{ color: 'var(--danger)', padding: 20 }}>Error loading banker totals: {statsError.message}</p>
 
-  // Build per-banker stats
   const statsMap: Record<string, { count: number; total: number }> = {}
-  ;(txnData ?? []).forEach(t => {
-    if (!t.banker_id) return
-    if (!statsMap[t.banker_id]) statsMap[t.banker_id] = { count: 0, total: 0 }
-    statsMap[t.banker_id].count += 1
-    if (t.type === 'deposit') statsMap[t.banker_id].total += Number(t.amount)
-  })
+  for (const r of (stats ?? []) as { banker_id: string; txn_count: number; deposit_total: number }[]) {
+    statsMap[r.banker_id] = { count: Number(r.txn_count), total: Number(r.deposit_total) }
+  }
 
   return (
     <div>

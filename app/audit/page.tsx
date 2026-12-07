@@ -20,6 +20,10 @@ type AuditEntry = {
     account_number?: string
     employee_id?: string
     notes?: string
+    assigned_banker?: string | null
+    enabled?: boolean
+    sender_id?: string
+    key_changed?: boolean
   } | null
   created_at: string
 }
@@ -48,10 +52,14 @@ function describe(e: AuditEntry): string {
       return `approved the withdrawal of ${formatGHS(d.amount ?? 0)} for ${d.client_name ?? 'a client'}`
     case 'withdrawal.rejected':
       return `rejected the withdrawal of ${formatGHS(d.amount ?? 0)} for ${d.client_name ?? 'a client'}`
+    case 'transaction.reversal':
+      return `corrected an entry of ${formatGHS(d.amount ?? 0)} for ${d.client_name ?? 'a client'}${d.notes ? ` (${d.notes})` : ''}`
+    case 'settings.sms':
+      return `changed SMS receipt settings (receipts ${d.enabled ? 'on' : 'off'}${d.sender_id ? `, sender "${d.sender_id}"` : ''}${d.key_changed ? ', new API key' : ''})`
     case 'client.create':
       return `added client ${d.client_name ?? ''}${d.account_number ? ` (${d.account_number})` : ''}`
     case 'client.update':
-      return `updated client ${d.client_name ?? ''}`
+      return `updated client ${d.client_name ?? ''}${d.assigned_banker ? ` (route: ${d.assigned_banker})` : ''}`
     case 'banker.create':
       return `added field officer ${d.banker_name ?? ''}${d.employee_id ? ` (${d.employee_id})` : ''}`
     case 'banker.update':
