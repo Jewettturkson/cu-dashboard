@@ -49,8 +49,21 @@ export default async function TransactionsPage({
   const hasMore = (rows ?? []).length > PAGE_SIZE
   const transactions = (rows ?? []).slice(0, PAGE_SIZE)
 
+  // Which entries on this page have since been corrected? The
+  // reversal may sit on another page (or be filtered out), so ask
+  // for it directly. A corrected deposit must not count toward the
+  // page total, matching the dashboard and the daily report.
+  const pageIds = transactions.map(t => t.id)
+  const { data: reversals, error: reversalError } = pageIds.length
+    ? await supabase.from('transactions').select('reverses_id').in('reverses_id', pageIds)
+    : { data: [], error: null }
+
+  if (reversalError) return <p style={{ color: 'var(--danger)', padding: 20 }}>Error: {reversalError.message}</p>
+
+  const correctedIds = new Set((reversals ?? []).map(r => r.reverses_id as string))
+
   const totalDeposits = transactions
-    .filter(t => t.type === 'deposit')
+    .filter(t => t.type === 'deposit' && !correctedIds.has(t.id))
     .reduce((s, t) => s + Number(t.amount), 0)
 
   return (
@@ -90,8 +103,11 @@ export default async function TransactionsPage({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                padding: '0 20px',
-                height: 64,
+                // minHeight, not height: a long note (an offline sync or a
+                // correction reason) wraps onto extra lines, and a fixed
+                // row made it spill over the row below.
+                padding: '10px 20px',
+                minHeight: 64,
                 borderTop: i === 0 ? 'none' : '1px solid var(--border)',
                 gap: 12,
               }}
@@ -117,6 +133,7 @@ export default async function TransactionsPage({
                 </p>
                 <p style={{ color: 'var(--text-muted)', fontSize: 12 }}>
                   {txn.type === 'reversal' ? 'Correction · ' : ''}
+                  {correctedIds.has(txn.id) ? 'Corrected · ' : ''}
                   {txn.type === 'opening' ? 'Opening balance' : txn.method === 'momo' ? 'MoMo' : 'Cash'}
                   {txn.bankers?.full_name ? ` · ${txn.bankers.full_name}` : ''}
                   {txn.notes ? ` · ${txn.notes}` : ''}
@@ -128,7 +145,10 @@ export default async function TransactionsPage({
                 <p
                   style={{
                     fontWeight: 600, fontSize: 14, fontVariantNumeric: 'tabular-nums',
-                    color: txnDisplay(txn.type).color,
+                    // A corrected entry stays on record but no longer counts:
+                    // struck through and dimmed, as on the client page.
+                    color: correctedIds.has(txn.id) ? 'var(--text-dim)' : txnDisplay(txn.type).color,
+                    textDecoration: correctedIds.has(txn.id) ? 'line-through' : 'none',
                   }}
                 >
                   {txnDisplay(txn.type).sign}{formatGHS(Number(txn.amount))}
