@@ -54,6 +54,20 @@ npm run build
 
 `npm test` loads `schema.sql` and every migration into an in-process Postgres and exercises them as real signed-in users, so it also proves a new migration applies cleanly on top of the others. It does not touch your Supabase project.
 
+The same four checks run automatically on every pull request and every push to `main` (`.github/workflows/ci.yml`).
+
+## Demo data
+
+```bash
+npm run demo:seed > demo-seed.sql
+```
+
+Writes SQL for a self-contained **Demo Credit Union**: 300 members, 6 field officers and about four months of deposits, withdrawals and corrections, ending yesterday. Run the file against the database as its owner (the Supabase SQL editor, or `psql`). It replaces the demo organization's data and touches no other organization. The file is close to 4 MB, so `psql` is the safer route if the SQL editor struggles with it; `--members` and `--days` make it smaller.
+
+Nothing in it is real. Phone numbers start with 099 (not a Ghanaian network) and account and staff numbers start with `DEMO-`. The same `--seed` and date always give the same data.
+
+The data is shaped so that reports have something to show: some members save daily, some weekly, some are drifting away and a few have stopped; one officer (`DEMO-B05`) enters most deposits in a burst at the end of the day and is corrected far more often than the others.
+
 ## Before a pilot
 
 - [ ] All migrations (002 to 011) applied on the live database.

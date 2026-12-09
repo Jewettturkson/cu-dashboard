@@ -1,0 +1,50 @@
+name: CI
+
+# Runs on every pull request and on every push to main, so a change
+# that breaks a money rule is caught before it can be merged.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same branch cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # 22.18+ runs the TypeScript imports in the tests without a build step
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Database rules (schema + every migration, in an in-process
+      # Postgres) and the offline-sync rules. Needs no secrets.
+      - name: Tests
+        run: npm test
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      # Placeholder values: the build only needs these to exist. No
+      # real project is contacted and no secret is used in CI.
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: placeholder-anon-key
