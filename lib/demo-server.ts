@@ -6,7 +6,8 @@ import { buildDemoData, DEMO_ORG_NAME } from '@/scripts/demo-data.mjs'
 // any organization except the one flagged is_demo (migration 012).
 
 // Small enough to load well inside one serverless request.
-const DEMO_MEMBERS = 200
+// 250 members gives five officers, including the one whose entries look odd.
+const DEMO_MEMBERS = 250
 const DEMO_DAYS = 90
 const LEDGER_CHUNK = 1500
 

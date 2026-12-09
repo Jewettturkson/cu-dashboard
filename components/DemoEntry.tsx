@@ -65,7 +65,7 @@ export default function DemoEntry() {
         Try it without an account
       </h2>
       <p style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.5, margin: '6px 0 16px' }}>
-        A made-up credit union with 200 members and three months of daily savings. Nothing here is real, and it
+        A made-up credit union with 250 members and three months of daily savings. Nothing here is real, and it
         resets every night.
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
