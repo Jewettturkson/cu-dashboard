@@ -56,7 +56,7 @@
 **Business**
 - [ ] Register with Data Protection Commission as data controller
 - [ ] Standard contract + SLA; pricing sheet ($2,500/yr base, SMS bundles)
-- [ ] Reference demo environment with realistic seeded data
+- [x] Reference demo environment with realistic seeded data (public demo, resets nightly)
 - [ ] Cluster sales within driving distance of the pilot (Kumasi/Accra peri-urban)
 
 **Exit criteria:** 3+ unions onboarded without code changes; onboarding ≤ 1 day; support load < 2 hrs/week/union.

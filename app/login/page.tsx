@@ -5,6 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { Eye, EyeOff } from 'lucide-react'
+import DemoEntry from '@/components/DemoEntry'
+
+// Set NEXT_PUBLIC_DEMO=off on a deployment that should not offer the demo
+// (for example a credit union's own installation).
+const DEMO_ENABLED = process.env.NEXT_PUBLIC_DEMO !== 'off'
 
 // Rendered inside Suspense: useSearchParams is the idiomatic way to
 // read ?error=unprovisioned without effect-driven setState.
@@ -96,8 +101,13 @@ export default function LoginPage() {
           </svg>
         </div>
         <h1 style={{ color: 'var(--text)', fontWeight: 700, fontSize: 20 }}>CU Dashboard</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 4 }}>Credit Union Manager</p>
+        <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 4, maxWidth: 360 }}>
+          Daily susu collection for credit unions: field officers record deposits on a phone, members get a
+          receipt, and the office reconciles cash the same day.
+        </p>
       </div>
+
+      {DEMO_ENABLED && <DemoEntry />}
 
       {/* Card */}
       <div

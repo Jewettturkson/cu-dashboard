@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient as createServerSupabase } from '@/lib/supabase-server'
 import { createClient as createServiceClient } from '@supabase/supabase-js'
+import { isDemoOrg } from '@/lib/demo-server'
 
 // PATCH /api/bankers/[id] — admin-only activate/deactivate.
 // Deactivating also bans the banker's login (they can't sign in),
@@ -23,6 +24,16 @@ export async function PATCH(
     .single()
   if (profile?.role !== 'admin') {
     return NextResponse.json({ error: 'Admins only' }, { status: 403 })
+  }
+
+  // The public demo: no real logins are created or locked from it.
+  // Enforced here because the steps below use the service key.
+  try {
+    if (await isDemoOrg(supabase, profile.org_id)) {
+      return NextResponse.json({ error: 'Field officers cannot be added or changed in the demo.' }, { status: 403 })
+    }
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : 'Check failed' }, { status: 500 })
   }
 
   let body: { is_active?: boolean }

@@ -68,6 +68,26 @@ Nothing in it is real. Phone numbers start with 099 (not a Ghanaian network) and
 
 The data is shaped so that reports have something to show: some members save daily, some weekly, some are drifting away and a few have stopped; one officer (`DEMO-B05`) enters most deposits in a burst at the end of the day and is corrected far more often than the others.
 
+## Public demo
+
+The sign-in page offers "Try it without an account". How it works:
+
+- The demo is one organization in the same database, flagged `is_demo` (migration 012). Row-level security keeps it apart from every real organization, exactly as it keeps two credit unions apart.
+- Each visitor gets their own anonymous Supabase login. There is no shared demo password.
+- A visitor can do what a manager or field officer can do, except: add or change field officers, change SMS settings, or grow the demo past 1,000 members or 60,000 ledger entries. These limits are enforced in the database.
+- `/api/demo/reset` wipes and reloads the demo (200 members, 90 days). `vercel.json` runs it every night at 03:30 UTC. Today's deposits are released through the day, so the dashboard is never empty.
+
+Setup, once:
+
+1. Run `supabase/migration-012-per-org-uniqueness-and-demo.sql`.
+2. In Supabase: Authentication, Sign In / Providers, turn on **Allow anonymous sign-ins**.
+3. In Vercel: add an environment variable `CRON_SECRET` (any long random string), then redeploy. Without it the nightly reset is refused.
+4. Load the demo the first time: signed in as an admin of a real organization, send `POST /api/demo/reset`.
+
+Set `NEXT_PUBLIC_DEMO=off` to hide the demo on a deployment that should not offer it.
+
+When a real credit union signs on, give it its own Supabase project. Do not keep members' records in a database that also serves a public demo.
+
 ## Before a pilot
 
 - [ ] All migrations (002 to 011) applied on the live database.
