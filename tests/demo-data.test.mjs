@@ -113,3 +113,30 @@ describe('demo data generator', () => {
     assert.equal(stats.filter(s => demoIds.has(s.banker_id)).length, data.bankers.length)
   })
 })
+
+describe('planned days for the hosted demo', () => {
+  // A Sunday, just after midnight in Ghana: the worst moment for an empty dashboard.
+  const SUNDAY = '2026-12-13T00:40:00Z'
+  const plan = buildDemoData({ members: 250, days: 30, seed: 7, today: SUNDAY, planDays: 2 })
+
+  test('planning ahead is off by default', () => {
+    assert.deepEqual(data.upcoming, [])
+  })
+
+  test('history still ends yesterday, and planned rows are deposits only', () => {
+    assert.ok(plan.transactions.every(t => t.created_at < '2026-12-13T00:00:00.000Z'))
+    assert.ok(plan.upcoming.every(t => t.type === 'deposit' && t.created_at >= '2026-12-13T00:00:00.000Z'))
+  })
+
+  test('both planned days have deposits around the clock, even on a Sunday', () => {
+    for (const day of ['2026-12-13', '2026-12-14']) {
+      const hours = new Set(plan.upcoming.filter(t => t.created_at.startsWith(day)).map(t => t.created_at.slice(11, 13)))
+      assert.ok(hours.size >= 20, `${day}: deposits in ${hours.size} of 24 hours`)
+    }
+  })
+
+  test('forty minutes into the day, something has already been collected', () => {
+    const due = plan.upcoming.filter(t => t.created_at <= SUNDAY)
+    assert.ok(due.length >= 1, `${due.length} deposits due by 00:40`)
+  })
+})

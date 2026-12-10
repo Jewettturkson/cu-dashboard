@@ -67,10 +67,13 @@ const HABITS = [
  * @param {number} [opts.days]     how many days of history, ending yesterday (default 120)
  * @param {number} [opts.seed]     same seed + same `today` = same data
  * @param {Date|string} [opts.today] the day the history leads up to (default: now)
- * @param {boolean} [opts.includeToday] also plan today's deposits, returned
- *   separately as `today` so the hosted demo can release them through the day
+ * @param {number} [opts.planDays] also plan deposits for this many days
+ *   starting today, returned separately as `upcoming` so the hosted demo can
+ *   release them as their time comes. Planned days are not realistic on
+ *   purpose: deposits are spread around the clock, Sundays included, so a
+ *   visitor always walks into a day in progress, whatever their time zone.
  */
-export function buildDemoData({ members = 300, days = 120, seed = 7, today = new Date(), includeToday = false } = {}) {
+export function buildDemoData({ members = 300, days = 120, seed = 7, today = new Date(), planDays = 0 } = {}) {
   const rand = rng(seed)
   const pick = arr => arr[Math.floor(rand() * arr.length)]
   const between = (lo, hi) => lo + rand() * (hi - lo)
@@ -83,7 +86,7 @@ export function buildDemoData({ members = 300, days = 120, seed = 7, today = new
   const t = new Date(today)
   const todayStart = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate())
   const firstDay = todayStart - days * DAY_MS
-  const lastDay = includeToday ? days + 1 : days // day index `days` is today
+  const lastDay = days + planDays // day index `days` is today
 
   const bankerCount = Math.max(2, Math.min(6, Math.round(members / 50)))
   const bankers = Array.from({ length: bankerCount }, (_, i) => ({
@@ -125,7 +128,8 @@ export function buildDemoData({ members = 300, days = 120, seed = 7, today = new
     for (let d = joined; d < lastDay; d++) {
       const dayStart = firstDay + d * DAY_MS
       const weekday = new Date(dayStart).getUTCDay()
-      if (weekday === 0) continue // no collection on Sundays
+      const planned = d >= days
+      if (weekday === 0 && !planned) continue // no collection on Sundays
 
       let chance = habit.chance
       if (habit.kind === 'weekly' && weekday !== marketDay) continue
@@ -145,7 +149,9 @@ export function buildDemoData({ members = 300, days = 120, seed = 7, today = new
       const amount = rand() < 0.85 ? usual : pick(habit.amounts)
       const deposit = {
         id: uuid(),
-        at: dayStart + minute * 60_000 + Math.floor(rand() * 60_000),
+        at: planned
+          ? dayStart + Math.floor(rand() * DAY_MS) // any time of day (see planDays)
+          : dayStart + minute * 60_000 + Math.floor(rand() * 60_000),
         client, banker: rand() < 0.95 ? banker : null,
         amount, type: 'deposit', method: rand() < 0.12 ? 'momo' : 'cash', notes: null,
       }
@@ -186,7 +192,7 @@ export function buildDemoData({ members = 300, days = 120, seed = 7, today = new
   const balance = new Map()
   const reversed = new Set()
   const transactions = []
-  const todayRows = [] // planned for today; not part of the loaded history
+  const upcoming = [] // planned for today onward; not part of the loaded history
   const row = e => ({
     id: e.id,
     client_id: e.client.id,
@@ -201,9 +207,9 @@ export function buildDemoData({ members = 300, days = 120, seed = 7, today = new
   for (const e of events) {
     const bal = balance.get(e.client.id) ?? 0
     if (e.at >= todayStart) {
-      // Only plain deposits are planned for today: they can never be
+      // Only plain deposits are planned ahead: they can never be
       // refused, whatever a demo visitor has done in the meantime.
-      if (e.type === 'deposit') todayRows.push(row(e))
+      if (e.type === 'deposit') upcoming.push(row(e))
       continue
     }
     if (e.type === 'deposit') {
@@ -221,7 +227,7 @@ export function buildDemoData({ members = 300, days = 120, seed = 7, today = new
     transactions.push(row(e))
   }
 
-  return { bankers, clients, transactions, today: todayRows, balances: balance }
+  return { bankers, clients, transactions, upcoming, balances: balance }
 }
 
 function fmtDay(ms) {

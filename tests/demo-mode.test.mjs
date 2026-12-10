@@ -10,7 +10,7 @@ const VISITOR_ADMIN = 'd0000000-0000-0000-0000-000000000001'
 const VISITOR_BANKER = 'd0000000-0000-0000-0000-000000000002'
 const OLD_VISITOR = 'd0000000-0000-0000-0000-000000000003'
 const TODAY = '2026-12-09T12:00:00Z' // a Wednesday
-const OPTS = { members: 40, days: 20, seed: 5, today: TODAY, includeToday: true }
+const OPTS = { members: 40, days: 20, seed: 5, today: TODAY, planDays: 2 }
 
 let t, data
 const j = v => JSON.stringify(v)
@@ -23,7 +23,7 @@ const reset = () => t.asService(async db => {
   await db.query('select demo_load_bankers($1::jsonb)', [j(data.bankers)])
   await db.query('select demo_load_clients($1::jsonb)', [j(data.clients)])
   await db.query('select demo_load_transactions($1::jsonb)', [j(data.transactions)])
-  await db.query('select demo_load_transactions($1::jsonb, true)', [j(data.today)])
+  await db.query('select demo_load_transactions($1::jsonb, true)', [j(data.upcoming)])
   return (await db.query('select demo_reset_finish() as r')).rows[0].r
 })
 
@@ -79,9 +79,9 @@ describe('setting up the demo', () => {
     const summary = await reset()
     assert.deepEqual(summary, {
       members: data.clients.length, officers: data.bankers.length,
-      ledger_entries: data.transactions.length, waiting_for_today: data.today.length,
+      ledger_entries: data.transactions.length, waiting_for_today: data.upcoming.length,
     })
-    assert.ok(data.today.length > 0, 'today has planned deposits')
+    assert.ok(data.upcoming.length > 0, 'there are planned deposits')
     assert.deepEqual(
       [await count('clients', ORG_A), await count('transactions', ORG_A), await count('bankers', ORG_A)], before)
     assert.equal((await t.one('select is_demo from organizations where id = $1', [DEMO_ORG_ID])).is_demo, true)

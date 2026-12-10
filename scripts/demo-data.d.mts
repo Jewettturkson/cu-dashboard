@@ -12,13 +12,13 @@ export interface DemoTransaction {
 }
 export interface DemoData {
   bankers: DemoBanker[]; clients: DemoClient[]
-  transactions: DemoTransaction[]; today: DemoTransaction[]
+  transactions: DemoTransaction[]; upcoming: DemoTransaction[]
   balances: Map<string, number>
 }
 export const DEMO_ORG_ID: string
 export const DEMO_ORG_NAME: string
 export const ANOMALY_EMPLOYEE_ID: string
 export function buildDemoData(opts?: {
-  members?: number; days?: number; seed?: number; today?: Date | string; includeToday?: boolean
+  members?: number; days?: number; seed?: number; today?: Date | string; planDays?: number
 }): DemoData
 export function demoDataSql(data: DemoData): string

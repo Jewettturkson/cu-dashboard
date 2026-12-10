@@ -65,8 +65,8 @@ export default function DemoEntry() {
         Try it without an account
       </h2>
       <p style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.5, margin: '6px 0 16px' }}>
-        A made-up credit union with 250 members and three months of daily savings. Nothing here is real, and it
-        resets every night.
+        A made-up credit union with 250 members and three months of daily savings. Nothing here is real, it resets every
+        night, and deposits keep arriving around the clock so there is always a day in progress.
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         {button('admin', 'Open as the manager', 'Totals, daily report, corrections')}

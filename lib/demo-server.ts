@@ -37,13 +37,15 @@ async function call<T>(service: SupabaseClient, fn: string, args?: Record<string
 
 /**
  * Wipe the demo organization and fill it with fresh data that leads
- * up to today. History is loaded now; today's deposits are parked and
- * released as the day goes on (demo_tick).
+ * up to today. History is loaded now; deposits for today and tomorrow
+ * are parked and released as their time comes (demo_tick). Two days,
+ * because the reset runs at 03:30 UTC: the hours after midnight belong
+ * to a day the previous reset has to have planned already.
  */
 export async function resetDemo(service: SupabaseClient, now = new Date()) {
   // Fixed seed: the field officers keep the same ids across resets,
   // so a visitor signed in as one is not cut off by the nightly reset.
-  const data = buildDemoData({ members: DEMO_MEMBERS, days: DEMO_DAYS, today: now, includeToday: true })
+  const data = buildDemoData({ members: DEMO_MEMBERS, days: DEMO_DAYS, today: now, planDays: 2 })
 
   await call(service, 'demo_reset_start', { p_name: DEMO_ORG_NAME })
   await call(service, 'demo_load_bankers', { p_rows: data.bankers })
@@ -52,7 +54,7 @@ export async function resetDemo(service: SupabaseClient, now = new Date()) {
   for (let i = 0; i < data.transactions.length; i += LEDGER_CHUNK) {
     await call(service, 'demo_load_transactions', { p_rows: data.transactions.slice(i, i + LEDGER_CHUNK) })
   }
-  await call(service, 'demo_load_transactions', { p_rows: data.today, p_pending: true })
+  await call(service, 'demo_load_transactions', { p_rows: data.upcoming, p_pending: true })
   await call(service, 'demo_tick')
   return call<Record<string, number>>(service, 'demo_reset_finish')
 }

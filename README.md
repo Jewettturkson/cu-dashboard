@@ -75,7 +75,7 @@ The sign-in page offers "Try it without an account". How it works:
 - The demo is one organization in the same database, flagged `is_demo` (migration 012). Row-level security keeps it apart from every real organization, exactly as it keeps two credit unions apart.
 - Each visitor gets their own anonymous Supabase login. There is no shared demo password.
 - A visitor can do what a manager or field officer can do, except: add or change field officers, change SMS settings, or grow the demo past 1,000 members or 60,000 ledger entries. These limits are enforced in the database.
-- `/api/demo/reset` wipes and reloads the demo (250 members, 90 days). `vercel.json` runs it every night at 03:30 UTC. Today's deposits are released through the day, so the dashboard is never empty.
+- `/api/demo/reset` wipes and reloads the demo (250 members, 90 days). `vercel.json` runs it every night at 03:30 UTC. Deposits for today and tomorrow are planned around the clock (Sundays included, unlike the history) and released as their time comes, so a visitor in any time zone finds a day in progress.
 
 Setup, once:
 
