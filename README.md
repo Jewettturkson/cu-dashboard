@@ -84,6 +84,19 @@ Setup, once:
 3. In Vercel: add an environment variable `CRON_SECRET` (any long random string), then redeploy. Without it the nightly reset is refused.
 4. Load the demo the first time: signed in as an admin of a real organization, send `POST /api/demo/reset`.
 
+### Bot check on sign-in (optional, recommended once the demo link is public)
+
+Without it, a script can create anonymous demo logins as fast as Supabase's rate limit allows (30 an hour per IP address by default). The check is Cloudflare Turnstile. It usually stays invisible.
+
+Do these in order. Turning the Supabase switch on before the site key is live locks everyone out of signing in, real accounts included.
+
+1. Cloudflare dashboard, Turnstile: add a widget for the site's hostname (and `localhost` for development). Copy the site key and the secret key.
+2. Vercel: add `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (the site key, which is public) and redeploy. Sign in once to confirm nothing changed.
+3. Supabase: Authentication, Attack Protection, turn on CAPTCHA protection, choose Turnstile, paste the secret key.
+4. Check both a password sign-in and a demo entry.
+
+Preview deployments have different hostnames. With the Supabase switch on, signing in on a preview fails unless that hostname is added to the Turnstile widget.
+
 Set `NEXT_PUBLIC_DEMO=off` to hide the demo on a deployment that should not offer it.
 
 When a real credit union signs on, give it its own Supabase project. Do not keep members' records in a database that also serves a public demo.

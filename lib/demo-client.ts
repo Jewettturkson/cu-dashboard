@@ -7,22 +7,29 @@ export type DemoRole = 'admin' | 'banker'
  * their own anonymous login (no shared password); the server then
  * places that login in the demo organization.
  * Resolves with the page to go to, or throws a message fit to show.
+ *
+ * captchaToken is only needed when a new login has to be made (the
+ * sign-in page); switching views reuses the login the visitor has.
  */
-export async function enterDemo(role: DemoRole): Promise<string> {
+export async function enterDemo(role: DemoRole, captchaToken?: string): Promise<string> {
   const supabase = createClient()
 
   // Reuse this visitor's demo login if they already have one
   // (switching between the manager and field officer views).
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {
-    const { error } = await supabase.auth.signInAnonymously()
+    const { error } = await supabase.auth.signInAnonymously(
+      captchaToken ? { options: { captchaToken } } : undefined
+    )
     if (error) {
       throw new Error(
         /rate limit|too many/i.test(error.message)
           ? 'Too many people are trying the demo from this network right now. Please try again in a few minutes.'
           : /fetch|network|failed to/i.test(error.message)
             ? 'Can’t reach the server right now. Check your connection and try again.'
-            : 'The demo is not available right now.'
+            : /captcha/i.test(error.message)
+              ? 'The security check did not pass. Please try again.'
+              : 'The demo is not available right now.'
       )
     }
   }
