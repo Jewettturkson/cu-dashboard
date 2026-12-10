@@ -10,12 +10,16 @@ import path from 'node:path'
 const SUPABASE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'supabase')
 
 const SHIMS = `
+  create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (
     id uuid primary key,
     email text,
-    raw_user_meta_data jsonb not null default '{}'
+    raw_user_meta_data jsonb not null default '{}',
+    is_anonymous boolean not null default false,
+    created_at timestamptz not null default now()
   );
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -33,7 +37,8 @@ const SHIMS = `
 // What Supabase grants the logged-in role by default. Row-level
 // security, not table grants, is what the app relies on.
 const GRANTS = `
-  grant usage on schema public, auth, net to authenticated;
+  grant usage on schema public, auth, net to anon, authenticated, service_role;
+  grant all on all tables in schema public to service_role;
   grant all on all tables in schema public to authenticated;
   grant all on all sequences in schema public to authenticated;
 `
@@ -108,10 +113,26 @@ export async function createTestDb() {
     }
   }
 
+  /** Run queries the way the server does with the service key. */
+  async function asService(fn) {
+    await db.exec(`
+      select set_config('request.jwt.claim.role', 'service_role', false);
+      set role service_role;
+    `)
+    try {
+      return await fn(db)
+    } finally {
+      await db.exec(`
+        reset role;
+        select set_config('request.jwt.claim.role', '', false);
+      `)
+    }
+  }
+
   const one = async (sql, params) => (await db.query(sql, params)).rows[0]
   const id = async (table, col, val) => (await one(`select id from ${table} where ${col} = $1`, [val])).id
   const balance = async clientId =>
     Number((await one('select balance from accounts where client_id = $1', [clientId]))?.balance ?? 0)
 
-  return { db, as, one, id, balance }
+  return { db, as, asService, one, id, balance }
 }

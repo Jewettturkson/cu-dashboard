@@ -35,6 +35,13 @@ export async function proxy(request: NextRequest) {
   const isLoginPage = pathname.startsWith('/login')
   const isCollectPage = pathname.startsWith('/collect')
 
+  // The demo endpoints do their own checks: a visitor joining the demo
+  // has a login but no profile yet, and the nightly reset has no login
+  // at all (it carries a secret instead).
+  if (pathname.startsWith('/api/demo/')) {
+    return response
+  }
+
   // Not logged in → redirect to login
   if (!user && !isLoginPage) {
     return NextResponse.redirect(new URL('/login', request.url))

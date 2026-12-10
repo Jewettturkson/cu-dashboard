@@ -3,6 +3,7 @@ import './globals.css'
 import TopNav from '@/components/TopNav'
 import BottomNav from '@/components/BottomNav'
 import PWASetup from '@/components/PWASetup'
+import DemoBanner from '@/components/DemoBanner'
 
 export const metadata: Metadata = {
   title: 'CU Dashboard',
@@ -14,6 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <PWASetup />
+        <DemoBanner />
         <TopNav />
         <main
           style={{
