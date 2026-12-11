@@ -30,7 +30,7 @@ export async function PATCH(
   // Enforced here because the steps below use the service key.
   try {
     if (await isDemoOrg(supabase, profile.org_id)) {
-      return NextResponse.json({ error: 'Field officers cannot be added or changed in the demo.' }, { status: 403 })
+      return NextResponse.json({ error: 'Mobile bankers cannot be added or changed in the demo.' }, { status: 403 })
     }
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : 'Check failed' }, { status: 500 })

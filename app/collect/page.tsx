@@ -25,7 +25,7 @@ export default async function CollectPage() {
       <div style={{ padding: '48px 20px', textAlign: 'center' }}>
         <p style={{ color: 'var(--text)', fontWeight: 700, fontSize: 17 }}>Account not linked</p>
         <p style={{ color: 'var(--text-muted)', fontSize: 14, marginTop: 8 }}>
-          This login isn&apos;t linked to a field officer record yet.
+          This login isn&apos;t linked to a mobile banker record yet.
           Ask your admin to complete setup.
         </p>
       </div>
@@ -69,7 +69,7 @@ export default async function CollectPage() {
       clients={clients}
       collectedToday={((collected ?? []) as string[])}
       bankerId={profile?.banker_id ?? null}
-      bankerName={banker?.full_name ?? profile?.full_name ?? 'Field officer'}
+      bankerName={banker?.full_name ?? profile?.full_name ?? 'Mobile banker'}
       isAdmin={profile?.role === 'admin' || !profile}
     />
   )

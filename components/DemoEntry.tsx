@@ -76,7 +76,7 @@ export default function DemoEntry({ captcha }: { captcha: CaptchaState }) {
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         {button('admin', 'Open as the manager', 'Totals, daily report, corrections')}
-        {button('banker', 'Open as a field officer', 'Collect deposits on a route')}
+        {button('banker', 'Open as a mobile banker', 'Collect deposits on a route')}
       </div>
       {error && (
         <div

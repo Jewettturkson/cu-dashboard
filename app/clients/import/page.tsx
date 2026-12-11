@@ -93,7 +93,7 @@ export default function ImportClientsPage() {
     const bankerByEmployeeId = new Map<string, string>()
     if (idx.banker !== -1) {
       const { data: bankers, error: bankerErr } = await supabase.from('bankers').select('id, employee_id')
-      if (bankerErr) { setError(`Could not load field officers: ${bankerErr.message}`); return }
+      if (bankerErr) { setError(`Could not load mobile bankers: ${bankerErr.message}`); return }
       for (const b of bankers ?? []) {
         if (b.employee_id) bankerByEmployeeId.set(b.employee_id.trim().toUpperCase(), b.id)
       }
@@ -122,7 +122,7 @@ export default function ImportClientsPage() {
       else if (row.opening_balance !== null && (isNaN(row.opening_balance) || row.opening_balance < 0))
         row.problem = 'Invalid opening balance'
       else if (row.banker_ref && !row.assigned_banker_id)
-        row.problem = `No field officer with ID ${row.banker_ref}`
+        row.problem = `No mobile banker with ID ${row.banker_ref}`
       seenPhones.add(row.phone)
       return row
     })
@@ -208,8 +208,8 @@ export default function ImportClientsPage() {
         Upload a CSV of your existing client book. Required columns: <code>full_name</code>, <code>phone</code>.
         Optional: <code>momo_number</code>, <code>account_number</code>, <code>address</code>, <code>opening_balance</code>
         (each client&apos;s current balance from the old books — recorded as an audited migration entry),
-        and <code>banker</code> (the employee ID of the field officer who collects from this client, such as BNK-001,
-        to put them on that officer&apos;s daily route).
+        and <code>banker</code> (the employee ID of the mobile banker who collects from this client, such as BNK-001,
+        to put them on that banker&apos;s daily route).
       </p>
 
       {result ? (

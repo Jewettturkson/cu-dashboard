@@ -100,7 +100,7 @@ export default function LoginPage() {
           <Logo height={40} />
         </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 4, maxWidth: 360 }}>
-          Daily susu collection for credit unions: field officers record deposits on a phone, members get a
+          Daily susu collection for credit unions: mobile bankers record deposits on a phone, members get a
           receipt, and the office reconciles cash the same day.
         </p>
       </div>

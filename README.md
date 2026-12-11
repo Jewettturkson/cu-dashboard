@@ -16,7 +16,7 @@ It records money; it does not move it. No funds pass through this system.
 | `/clients/import` | Admin | CSV import with opening balances and banker assignment. |
 | `/transactions` | Admin | Filterable ledger. |
 | `/reconciliation` | Admin | Per-banker cash and MoMo totals for a day, expected cash on hand, printable. |
-| `/bankers` | Admin | Create and deactivate field officers and their logins. |
+| `/bankers` | Admin | Create and deactivate mobile bankers and their logins. |
 | `/audit` | Admin | Every action, who did it and when. |
 | `/settings` | Admin | SMS receipt settings. |
 
@@ -64,11 +64,11 @@ The same four checks run automatically on every pull request and every push to `
 npm run demo:seed > demo-seed.sql
 ```
 
-Writes SQL for a self-contained **Demo Credit Union**: 300 members, 6 field officers and about four months of deposits, withdrawals and corrections, ending yesterday. Run the file against the database as its owner (the Supabase SQL editor, or `psql`). It replaces the demo organization's data and touches no other organization. The file is close to 4 MB, so `psql` is the safer route if the SQL editor struggles with it; `--members` and `--days` make it smaller.
+Writes SQL for a self-contained **Demo Credit Union**: 300 members, 6 mobile bankers and about four months of deposits, withdrawals and corrections, ending yesterday. Run the file against the database as its owner (the Supabase SQL editor, or `psql`). It replaces the demo organization's data and touches no other organization. The file is close to 4 MB, so `psql` is the safer route if the SQL editor struggles with it; `--members` and `--days` make it smaller.
 
 Nothing in it is real. Phone numbers start with 099 (not a Ghanaian network) and account and staff numbers start with `DEMO-`. The same `--seed` and date always give the same data.
 
-The data is shaped so that reports have something to show: some members save daily, some weekly, some are drifting away and a few have stopped; one officer (`DEMO-B05`) enters most deposits in a burst at the end of the day and is corrected far more often than the others.
+The data is shaped so that reports have something to show: some members save daily, some weekly, some are drifting away and a few have stopped; one mobile banker (`DEMO-B05`) enters most deposits in a burst at the end of the day and is corrected far more often than the others.
 
 ## Public demo
 
@@ -76,7 +76,7 @@ The sign-in page offers "Try it without an account". How it works:
 
 - The demo is one organization in the same database, flagged `is_demo` (migration 012). Row-level security keeps it apart from every real organization, exactly as it keeps two credit unions apart.
 - Each visitor gets their own anonymous Supabase login. There is no shared demo password.
-- A visitor can do what a manager or field officer can do, except: add or change field officers, change SMS settings, or grow the demo past 1,000 members or 60,000 ledger entries. These limits are enforced in the database.
+- A visitor can do what a manager or mobile banker can do, except: add or change mobile bankers, change SMS settings, or grow the demo past 1,000 members or 60,000 ledger entries. These limits are enforced in the database.
 - `/api/demo/reset` wipes and reloads the demo (250 members, 90 days). `vercel.json` runs it every night at 03:30 UTC. Deposits for today and tomorrow are planned around the clock (Sundays included, unlike the history) and released as their time comes, so a visitor in any time zone finds a day in progress.
 
 Setup, once:

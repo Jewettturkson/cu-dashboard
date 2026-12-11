@@ -69,7 +69,7 @@ export default function DemoBar({ role }: { role: DemoRole }) {
           <strong>Demo.</strong> {error ?? 'Made-up data, resets every night.'}
         </span>
         <button type="button" onClick={switchView} disabled={busy} style={linkStyle}>
-          {other === 'banker' ? 'Field officer view' : 'Manager view'}
+          {other === 'banker' ? 'Mobile banker view' : 'Manager view'}
         </button>
         <button type="button" onClick={leave} disabled={busy} style={linkStyle}>
           Exit
