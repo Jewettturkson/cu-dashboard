@@ -128,7 +128,7 @@ describe('joining the demo', () => {
 describe('what a demo visitor cannot do', () => {
   test('add, rename or switch off a field officer', async () => {
     await assert.rejects(t.as(VISITOR_ADMIN, db => db.query(
-      `insert into bankers (full_name, phone) values ('Mallory', '0990009999')`)), /cannot be added or changed in the demo/)
+      `insert into bankers (full_name, phone) values ('Mallory', '0990009999')`)), /Mobile bankers cannot be added or changed in the demo/)
     await assert.rejects(t.as(VISITOR_ADMIN, db => db.query(
       `update bankers set is_active = false where id = $1`, [data.bankers[0].id])), /cannot be added or changed in the demo/)
   })
