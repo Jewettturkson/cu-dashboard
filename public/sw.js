@@ -1,4 +1,4 @@
-// CU Dashboard service worker
+// Tallybead service worker
 // Strategy: static assets cache-first (they're content-hashed);
 // everything else network-first with cache fallback, so the app
 // opens and the banker's last-loaded client list is usable offline.

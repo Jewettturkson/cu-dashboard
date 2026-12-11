@@ -1,4 +1,6 @@
-# CU Dashboard
+# Tallybead
+
+(The repository is still named `cu-dashboard`. The logo files and the script that builds them are in `docs/brand/`.)
 
 Record-keeping for susu collection at credit unions. Mobile bankers log deposits on their phones (online or offline), the office approves withdrawals and reconciles cash at the end of the day, and every client can get an SMS receipt in place of a paper susu book.
 

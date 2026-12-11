@@ -6,6 +6,7 @@ import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { Eye, EyeOff } from 'lucide-react'
 import DemoEntry from '@/components/DemoEntry'
+import Logo from '@/components/Logo'
 import { CAPTCHA_FAILED_MESSAGE, CAPTCHA_WAIT_MESSAGE, useCaptcha } from '@/components/Captcha'
 
 // Set NEXT_PUBLIC_DEMO=off on a deployment that should not offer the demo
@@ -95,25 +96,9 @@ export default function LoginPage() {
     >
       {/* Logo mark */}
       <div style={{ marginBottom: 32, textAlign: 'center' }}>
-        <div
-          style={{
-            width: 56,
-            height: 56,
-            background: 'var(--accent)',
-            borderRadius: 16,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 12px',
-          }}
-        >
-          {/* coin icon in flat vector style */}
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-            <circle cx="14" cy="14" r="10" stroke="white" strokeWidth="2.2" />
-            <text x="14" y="19" textAnchor="middle" fill="white" fontSize="13" fontWeight="700" fontFamily="sans-serif">₵</text>
-          </svg>
-        </div>
-        <h1 style={{ color: 'var(--text)', fontWeight: 700, fontSize: 20 }}>CU Dashboard</h1>
+        <h1 style={{ display: 'flex', justifyContent: 'center', margin: '0 0 14px' }}>
+          <Logo height={40} />
+        </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 4, maxWidth: 360 }}>
           Daily susu collection for credit unions: field officers record deposits on a phone, members get a
           receipt, and the office reconciles cash the same day.
