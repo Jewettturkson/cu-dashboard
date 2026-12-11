@@ -61,9 +61,9 @@ function describe(e: AuditEntry): string {
     case 'client.update':
       return `updated client ${d.client_name ?? ''}${d.assigned_banker ? ` (route: ${d.assigned_banker})` : ''}`
     case 'banker.create':
-      return `added field officer ${d.banker_name ?? ''}${d.employee_id ? ` (${d.employee_id})` : ''}`
+      return `added mobile banker ${d.banker_name ?? ''}${d.employee_id ? ` (${d.employee_id})` : ''}`
     case 'banker.update':
-      return `updated field officer ${d.banker_name ?? ''}`
+      return `updated mobile banker ${d.banker_name ?? ''}`
     default:
       return e.action
   }

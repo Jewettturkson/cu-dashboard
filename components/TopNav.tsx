@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
+import Logo from '@/components/Logo'
 import { usePathname, useRouter } from 'next/navigation'
-import { Banknote } from 'lucide-react'
 import { createClient } from '@/lib/supabase-browser'
 
 const nav = [
@@ -43,19 +43,7 @@ export default function TopNav() {
         className="flex items-center justify-between h-14"
       >
         {/* Logo */}
-        <div className="flex items-center gap-2">
-          <div
-            style={{ background: 'var(--accent)', borderRadius: 8 }}
-            className="w-7 h-7 flex items-center justify-center"
-          >
-            <Banknote size={16} className="text-white" />
-          </div>
-          <span
-            style={{ color: 'var(--text)', fontWeight: 700, fontSize: 15 }}
-          >
-            CU Dashboard
-          </span>
-        </div>
+        <Logo height={18} />
 
         {/* Nav links */}
         <nav className="flex items-center gap-1">

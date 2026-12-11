@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import TopNav from '@/components/TopNav'
 import BottomNav from '@/components/BottomNav'
@@ -6,8 +6,13 @@ import PWASetup from '@/components/PWASetup'
 import DemoBanner from '@/components/DemoBanner'
 
 export const metadata: Metadata = {
-  title: 'CU Dashboard',
-  description: 'Credit Union Manager',
+  title: 'Tallybead',
+  description: 'Daily susu collection records for credit unions. Every deposit counted, every record matched.',
+}
+
+// Colours the phone's status bar to match the brand ink.
+export const viewport: Viewport = {
+  themeColor: '#16325C',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

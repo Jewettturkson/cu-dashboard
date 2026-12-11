@@ -5,29 +5,32 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Toss Design Tokens ─────────────────────────────────── */
+/* ── Tallybead brand tokens (same token names as before, so screens
+      pick up the brand by value). Every text colour here passes WCAG AA
+      on white: the old success/warning/accent values did not. ── */
 :root {
   --bg:            #ffffff;
   --bg-alt:        #f9fafb;
   --surface:       #f2f4f6;
-  --surface-2:     #e8f3ff;
+  --surface-2:     #e8eef7;
 
-  --text:          #191f28;
-  --text-secondary:#333d4b;
-  --text-muted:    #6b7684;
-  --text-dim:      #8b95a1;
+  --text:          #14202e;
+  --text-secondary:#2b3a4d;
+  --text-muted:    #5a6675;
+  --text-dim:      #6b7785;
 
   --border:        #e5e8eb;
   --border-strong: #d1d6db;
 
-  --accent:        #3182f6;
-  --accent-hover:  #1b64da;
-  --accent-deep:   #1e40af;
-  --accent-soft:   #e8f3ff;
+  --accent:        #16325c;  /* ink */
+  --accent-hover:  #0f2444;
+  --accent-deep:   #0b1b34;
+  --accent-soft:   #e8eef7;
+  --brand-amber:   #b45309;  /* the accent in the logo; use sparingly */
 
-  --success:       #00c896;
-  --warning:       #ff9500;
-  --danger:        #f04452;
+  --success:       #0f7a4d;
+  --warning:       #9a5b00;
+  --danger:        #b42318;
 
   --radius-btn:    7px;
   --radius-card:   12px;

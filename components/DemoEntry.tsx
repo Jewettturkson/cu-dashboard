@@ -3,23 +3,29 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { enterDemo, type DemoRole } from '@/lib/demo-client'
+import { CAPTCHA_FAILED_MESSAGE, CAPTCHA_WAIT_MESSAGE, type CaptchaState } from '@/components/Captcha'
 
 // "Try the demo" on the sign-in page. No account needed.
-export default function DemoEntry() {
+export default function DemoEntry({ captcha }: { captcha: CaptchaState }) {
   const router = useRouter()
   const [busy, setBusy] = useState<DemoRole | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const go = async (role: DemoRole) => {
+    if (captcha.enabled && !captcha.token) {
+      setError(captcha.failed ? CAPTCHA_FAILED_MESSAGE : CAPTCHA_WAIT_MESSAGE)
+      return
+    }
     setBusy(role)
     setError(null)
     try {
-      const next = await enterDemo(role)
+      const next = await enterDemo(role, captcha.token ?? undefined)
       router.push(next)
       router.refresh()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The demo is not available right now.')
       setBusy(null)
+      captcha.reset() // the token was spent on that attempt
     }
   }
 
@@ -70,7 +76,7 @@ export default function DemoEntry() {
       </p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
         {button('admin', 'Open as the manager', 'Totals, daily report, corrections')}
-        {button('banker', 'Open as a field officer', 'Collect deposits on a route')}
+        {button('banker', 'Open as a mobile banker', 'Collect deposits on a route')}
       </div>
       {error && (
         <div

@@ -29,7 +29,7 @@ export default async function BankersPage() {
         <div>
           <h1 style={{ color: 'var(--text)', fontWeight: 700, fontSize: 24 }}>Bankers</h1>
           <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 2 }}>
-            {(bankers ?? []).filter(b => b.is_active).length} active field officers
+            {(bankers ?? []).filter(b => b.is_active).length} active mobile bankers
           </p>
         </div>
         <AddBankerButton />

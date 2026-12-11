@@ -34,7 +34,7 @@ export async function POST(request: Request) {
 
   const { error } = await service.rpc('demo_join', { p_user: user.id, p_role: role })
   if (error) {
-    const notReady = /not been set up|no field officers|demo_join/i.test(error.message)
+    const notReady = /not been set up|no (field officers|mobile bankers)|demo_join/i.test(error.message)
     return NextResponse.json(
       { error: notReady ? 'The demo is not ready yet. Please try again later.' : error.message },
       { status: notReady ? 503 : 400 }

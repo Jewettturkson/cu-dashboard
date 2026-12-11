@@ -108,7 +108,7 @@ export function friendlySyncError(error: SyncError): string {
   if (error.code === '42501' || /row-level security/i.test(error.message)) {
     return 'This login is not allowed to record this deposit.'
   }
-  if (error.code === '23503') return 'The client or field officer record no longer exists.'
+  if (error.code === '23503') return 'The client or mobile banker record no longer exists.'
   if (/different organization/i.test(error.message)) return 'This client belongs to a different credit union.'
   return error.message
 }

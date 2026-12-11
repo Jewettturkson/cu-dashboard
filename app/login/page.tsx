@@ -6,6 +6,8 @@ import { Suspense } from 'react'
 import { createClient } from '@/lib/supabase-browser'
 import { Eye, EyeOff } from 'lucide-react'
 import DemoEntry from '@/components/DemoEntry'
+import Logo from '@/components/Logo'
+import { CAPTCHA_FAILED_MESSAGE, CAPTCHA_WAIT_MESSAGE, useCaptcha } from '@/components/Captcha'
 
 // Set NEXT_PUBLIC_DEMO=off on a deployment that should not offer the demo
 // (for example a credit union's own installation).
@@ -41,16 +43,26 @@ export default function LoginPage() {
   const [showPwd, setShowPwd]   = useState(false)
   const [loading, setLoading]   = useState(false)
   const [error, setError]       = useState<string | null>(null)
+  const captcha = useCaptcha() // one check, shared by the demo buttons and this form
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (captcha.enabled && !captcha.token) {
+      setError(captcha.failed ? CAPTCHA_FAILED_MESSAGE : CAPTCHA_WAIT_MESSAGE)
+      return
+    }
     setLoading(true)
     setError(null)
 
     const supabase = createClient()
-    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const { error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+      options: captcha.token ? { captchaToken: captcha.token } : undefined,
+    })
 
     if (error) {
+      captcha.reset() // a token works once; get a fresh one for the next try
       // Distinguish "server unreachable" (e.g. paused database) from
       // actual credential failures — telling someone their password is
       // wrong when the database is asleep sends them down the wrong path.
@@ -59,7 +71,9 @@ export default function LoginPage() {
           ? 'This account has been deactivated. Contact your administrator.'
           : /fetch|network|failed to/i.test(error.message)
             ? 'Can’t reach the server right now — the database may be paused or waking up. Try again in a minute.'
-            : 'Wrong email or password. Please try again.'
+            : /captcha/i.test(error.message)
+              ? 'The security check did not pass. Please try again.'
+              : 'Wrong email or password. Please try again.'
       )
       setLoading(false)
     } else {
@@ -82,32 +96,18 @@ export default function LoginPage() {
     >
       {/* Logo mark */}
       <div style={{ marginBottom: 32, textAlign: 'center' }}>
-        <div
-          style={{
-            width: 56,
-            height: 56,
-            background: 'var(--accent)',
-            borderRadius: 16,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 12px',
-          }}
-        >
-          {/* coin icon in flat vector style */}
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-            <circle cx="14" cy="14" r="10" stroke="white" strokeWidth="2.2" />
-            <text x="14" y="19" textAnchor="middle" fill="white" fontSize="13" fontWeight="700" fontFamily="sans-serif">₵</text>
-          </svg>
-        </div>
-        <h1 style={{ color: 'var(--text)', fontWeight: 700, fontSize: 20 }}>CU Dashboard</h1>
+        <h1 style={{ display: 'flex', justifyContent: 'center', margin: '0 0 14px' }}>
+          <Logo height={40} />
+        </h1>
         <p style={{ color: 'var(--text-muted)', fontSize: 13, marginTop: 4, maxWidth: 360 }}>
-          Daily susu collection for credit unions: field officers record deposits on a phone, members get a
+          Daily susu collection for credit unions: mobile bankers record deposits on a phone, members get a
           receipt, and the office reconciles cash the same day.
         </p>
       </div>
 
-      {DEMO_ENABLED && <DemoEntry />}
+      {captcha.widget}
+
+      {DEMO_ENABLED && <DemoEntry captcha={captcha} />}
 
       {/* Card */}
       <div
@@ -248,7 +248,16 @@ export default function LoginPage() {
       </div>
 
       <p style={{ color: 'var(--text-dim)', fontSize: 12, marginTop: 24 }}>
-        Pilot v0.1 · Credit Union Manager
+        Built by{' '}
+        <a
+          href="https://github.com/Jewettturkson"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: 'var(--text-muted)', textDecoration: 'underline', padding: '12px 0', display: 'inline-block' }}
+        >
+          Jewett Turkson
+        </a>{' '}
+        · Jayturk
       </p>
     </div>
   )
